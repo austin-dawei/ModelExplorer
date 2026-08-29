@@ -1,0 +1,26 @@
+{
+  "projects": [
+    {
+      "id": "qwen38-flash",
+      "name": "Qwen3.8 Flash",
+      "subtitle": "Next · Hybrid MoE Architecture",
+      "description": "探索 Gated DeltaNet、稀疏注意力、MoE 与多模态组件的模型结构和显存占用。",
+      "path": "/home/useradmin/work/Qwen3.8-Flash分析",
+      "command": ["python3", "server.py", "--host", "127.0.0.1", "--port", "21001"],
+      "upstream": "http://127.0.0.1:21001",
+      "accent": "violet",
+      "tags": ["180B", "MoE", "Multimodal"]
+    },
+    {
+      "id": "deepseek-v4-flash",
+      "name": "DeepSeek V4 Flash",
+      "subtitle": "Sparse MLA · Hybrid Compression",
+      "description": "查看 43 层主干网络、稀疏 MLA、Hash Routing 与不同量化策略下的容量分析。",
+      "path": "/home/useradmin/work/Deepseek V4 Flash分析",
+      "command": ["python3", "server.py", "--host", "127.0.0.1", "--port", "21002"],
+      "upstream": "http://127.0.0.1:21002",
+      "accent": "cyan",
+      "tags": ["MoE", "Sparse MLA", "KV Cache"]
+    }
+  ]
+}

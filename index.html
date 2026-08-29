@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080a0f">
+  <title>Model Explorer</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Model Explorer 首页">
+      <span class="brand-mark"><i></i><i></i><i></i></span>
+      <span>MODEL <b>EXPLORER</b></span>
+    </a>
+    <div class="system"><span></span> SYSTEM ONLINE</div>
+  </header>
+  <main>
+    <section class="hero">
+      <p class="eyebrow"><span>01</span> ARCHITECTURE WORKSPACE</p>
+      <h1>选择一个模型，<br><em>开始探索。</em></h1>
+      <p class="intro">从模型拓扑到显存构成，在统一工作台中进入每一个独立的分析项目。</p>
+    </section>
+    <section class="projects-wrap">
+      <div class="section-head"><h2>可用项目</h2><span id="project-count">— PROJECTS</span></div>
+      <div class="project-grid" id="project-grid" aria-live="polite">
+        <div class="loading">正在连接项目目录…</div>
+      </div>
+    </section>
+  </main>
+  <footer><span>LOCAL MODEL INTELLIGENCE</span><span>MODEL EXPLORER / 2026</span></footer>
+</body>
+</html>
