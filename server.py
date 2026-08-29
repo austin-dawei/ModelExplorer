@@ -6,15 +6,17 @@ from __future__ import annotations
 import argparse
 import atexit
 import json
+import mimetypes
 import os
 import signal
+import shutil
 import subprocess
 import time
 from http import HTTPStatus
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlsplit
+from urllib.parse import quote, unquote, urlsplit
 from urllib.request import Request, urlopen
 
 
@@ -70,16 +72,74 @@ class PortalHandler(SimpleHTTPRequestHandler):
         super().end_headers()
 
     def do_GET(self):
-        if self.path == "/api/projects":
+        path = urlsplit(self.path).path
+        if path == "/api/projects":
             return self.send_projects()
-        if self.path.startswith("/projects/"):
-            return self.proxy()
+        if path.startswith("/projects/"):
+            project, suffix = self.resolve_project(path)
+            if not project:
+                return self.send_error(HTTPStatus.NOT_FOUND, "Unknown project")
+            if suffix.startswith("/api/") or suffix == "/api":
+                return self.proxy(project, suffix)
+            return self.send_project_file(project, suffix)
         return super().do_GET()
 
     def do_POST(self):
-        if self.path.startswith("/projects/"):
-            return self.proxy()
+        path = urlsplit(self.path).path
+        if path.startswith("/projects/"):
+            project, suffix = self.resolve_project(path)
+            if project and (suffix.startswith("/api/") or suffix == "/api"):
+                return self.proxy(project, suffix)
         self.send_error(HTTPStatus.NOT_FOUND)
+
+    def resolve_project(self, path):
+        parts = path.split("/", 3)
+        if len(parts) < 3:
+            return None, "/"
+        project = next((item for item in self.server.projects if item["id"] == parts[2]), None)
+        suffix = "/" + parts[3] if len(parts) == 4 else "/"
+        return project, suffix
+
+    def send_project_file(self, project, suffix):
+        root = Path(project["path"]).resolve()
+        relative = unquote(suffix).lstrip("/")
+        target = (root / relative).resolve()
+        if target != root and root not in target.parents:
+            return self.send_error(HTTPStatus.NOT_FOUND)
+        if target.is_dir():
+            if not urlsplit(self.path).path.endswith("/"):
+                location = quote(urlsplit(self.path).path + "/", safe="/%")
+                if urlsplit(self.path).query:
+                    location += "?" + urlsplit(self.path).query
+                self.send_response(HTTPStatus.MOVED_PERMANENTLY)
+                self.send_header("Location", location)
+                self.end_headers()
+                return
+            target = target / "index.html"
+        if not target.is_file():
+            return self.send_error(HTTPStatus.NOT_FOUND, "File not found")
+        try:
+            handle = target.open("rb")
+        except OSError:
+            return self.send_error(HTTPStatus.NOT_FOUND, "File not found")
+        with handle:
+            stat = target.stat()
+            content_type = mimetypes.guess_type(target.name)[0] or "application/octet-stream"
+            content = None
+            if "javascript" in content_type:
+                prefix = f"/projects/{project['id']}"
+                text = handle.read().decode("utf-8")
+                text = text.replace('"/api/', f'"{prefix}/api/').replace("`/api/", f"`{prefix}/api/")
+                content = text.encode("utf-8")
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(content) if content is not None else stat.st_size))
+            self.send_header("Last-Modified", self.date_time_string(stat.st_mtime))
+            self.end_headers()
+            if content is not None:
+                self.wfile.write(content)
+            else:
+                shutil.copyfileobj(handle, self.wfile)
 
     def send_projects(self):
         public = []
@@ -94,15 +154,11 @@ class PortalHandler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def proxy(self):
-        parts = self.path.split("/", 3)
-        if len(parts) < 3:
-            return self.send_error(HTTPStatus.NOT_FOUND)
-        project = next((item for item in self.server.projects if item["id"] == parts[2]), None)
-        if not project:
-            return self.send_error(HTTPStatus.NOT_FOUND, "Unknown project")
-        suffix = "/" + parts[3] if len(parts) == 4 else "/"
+    def proxy(self, project, suffix):
         target = project["upstream"].rstrip("/") + suffix
+        query = urlsplit(self.path).query
+        if query:
+            target += "?" + query
         length = int(self.headers.get("Content-Length", "0"))
         body = self.rfile.read(length) if length else None
         headers = {"Accept": self.headers.get("Accept", "*/*")}
